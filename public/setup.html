@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Setup Required - Sistem Inventori</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .container {
+      background: white;
+      border-radius: 16px;
+      padding: 40px;
+      max-width: 800px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+    }
+    h1 {
+      color: #667eea;
+      margin-bottom: 10px;
+      font-size: 32px;
+    }
+    .subtitle {
+      color: #666;
+      margin-bottom: 30px;
+      font-size: 16px;
+    }
+    .alert {
+      background: #fef3c7;
+      border-left: 4px solid #f59e0b;
+      padding: 20px;
+      border-radius: 8px;
+      margin-bottom: 30px;
+    }
+    .alert h3 {
+      color: #92400e;
+      margin-bottom: 10px;
+    }
+    .alert p {
+      color: #78350f;
+      line-height: 1.6;
+    }
+    .steps {
+      margin: 30px 0;
+    }
+    .step {
+      background: #f9fafb;
+      padding: 20px;
+      border-radius: 8px;
+      margin-bottom: 15px;
+      border-left: 4px solid #667eea;
+    }
+    .step h3 {
+      color: #667eea;
+      margin-bottom: 10px;
+      font-size: 18px;
+    }
+    .step p {
+      color: #4b5563;
+      line-height: 1.6;
+      margin-bottom: 10px;
+    }
+    .step code {
+      background: #1f2937;
+      color: #10b981;
+      padding: 3px 8px;
+      border-radius: 4px;
+      font-size: 14px;
+    }
+    .step ul {
+      margin-left: 20px;
+      color: #4b5563;
+    }
+    .step li {
+      margin: 5px 0;
+    }
+    .btn {
+      display: inline-block;
+      background: #667eea;
+      color: white;
+      padding: 12px 24px;
+      border-radius: 8px;
+      text-decoration: none;
+      font-weight: 600;
+      margin-top: 20px;
+      transition: all 0.3s;
+    }
+    .btn:hover {
+      background: #5568d3;
+      transform: translateY(-2px);
+    }
+    .success-box {
+      background: #d1fae5;
+      border-left: 4px solid #10b981;
+      padding: 20px;
+      border-radius: 8px;
+      margin-top: 30px;
+    }
+    .success-box h3 {
+      color: #065f46;
+      margin-bottom: 10px;
+    }
+    .success-box p {
+      color: #047857;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>⚙️ Setup Diperlukan</h1>
+    <p class="subtitle">Sistem Inventori Barang - Google Sheets Integration</p>
+
+    <div class="alert">
+      <h3>⚠️ File Credentials Tidak Ditemukan</h3>
+      <p>Aplikasi memerlukan file <strong>credentials.json</strong> dari Google Cloud untuk mengakses Google Sheets API. Ikuti langkah-langkah di bawah untuk mendapatkannya.</p>
+    </div>
+
+    <div class="steps">
+      <div class="step">
+        <h3>📋 Langkah 1: Buka Google Cloud Console</h3>
+        <p>Pergi ke <a href="https://console.cloud.google.com/" target="_blank">https://console.cloud.google.com/</a></p>
+        <p>Pilih project: <code>penjualan-483703</code></p>
+      </div>
+
+      <div class="step">
+        <h3>🔑 Langkah 2: Aktifkan Google Sheets API</h3>
+        <ul>
+          <li>Menu: <strong>APIs & Services</strong> → <strong>Library</strong></li>
+          <li>Cari: <strong>Google Sheets API</strong></li>
+          <li>Klik <strong>Enable</strong></li>
+        </ul>
+      </div>
+
+      <div class="step">
+        <h3>👤 Langkah 3: Download Credentials</h3>
+        <ul>
+          <li>Menu: <strong>APIs & Services</strong> → <strong>Credentials</strong></li>
+          <li>Cari service account: <code>penjualan-saef</code></li>
+          <li>Klik pada email service account</li>
+          <li>Tab <strong>KEYS</strong> → <strong>Add Key</strong> → <strong>Create new key</strong></li>
+          <li>Pilih format: <strong>JSON</strong></li>
+          <li>File akan otomatis terdownload</li>
+        </ul>
+      </div>
+
+      <div class="step">
+        <h3>💾 Langkah 4: Simpan File Credentials</h3>
+        <p>Rename file yang didownload menjadi: <code>credentials.json</code></p>
+        <p>Letakkan di folder project: <code>D:\project kang saef\credentials.json</code></p>
+      </div>
+
+      <div class="step">
+        <h3>🔗 Langkah 5: Share Spreadsheet</h3>
+        <p>Buka spreadsheet dan klik tombol <strong>Share</strong></p>
+        <p>Masukkan email: <code>penjualan-saef@penjualan-483703.iam.gserviceaccount.com</code></p>
+        <p>Pilih role: <strong>Editor</strong></p>
+        <p>Klik <strong>Share</strong></p>
+      </div>
+
+      <div class="step">
+        <h3>🚀 Langkah 6: Jalankan Setup & Start Server</h3>
+        <p>Buka terminal/PowerShell di folder project, lalu jalankan:</p>
+        <p><code>npm run setup</code> (untuk setup spreadsheet otomatis)</p>
+        <p><code>npm start</code> (untuk menjalankan server)</p>
+      </div>
+    </div>
+
+    <div class="success-box">
+      <h3>✅ Setelah Setup Selesai</h3>
+      <p>Server akan berjalan di <strong>http://localhost:3000</strong></p>
+      <p>Refresh halaman ini atau klik tombol di bawah untuk membuka aplikasi.</p>
+      <a href="http://localhost:3000" class="btn">Buka Aplikasi</a>
+    </div>
+
+    <div style="margin-top: 30px; padding-top: 20px; border-top: 2px solid #e5e7eb; color: #6b7280; font-size: 14px;">
+      <p><strong>Butuh bantuan lebih lanjut?</strong></p>
+      <p>Baca file <code>CREDENTIALS_GUIDE.md</code> atau <code>QUICK_FIX.md</code> di folder project.</p>
+    </div>
+  </div>
+</body>
+</html>

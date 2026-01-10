@@ -1,0 +1,629 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Manajemen Home Toys</title>
+  <link rel="icon" type="image/x-icon" href="favicon.ico">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+</head>
+<body>
+  <!-- Navbar -->
+  <nav class="navbar">
+    <div class="navbar-brand">
+      <span class="navbar-logo"><i class="fas fa-cube"></i></span>
+      <span class="navbar-title">Manajemen Home Toys</span>
+    </div>
+    <div class="navbar-tabs">
+      <button class="tab-btn active" data-tab="inventori">
+        <i class="fas fa-warehouse"></i> Inventori
+      </button>
+      <button class="tab-btn" data-tab="stok">
+        <i class="fas fa-boxes"></i> Stok Barang
+      </button>
+      <button class="tab-btn" data-tab="pemasukan">
+        <i class="fas fa-money-bill-wave"></i> Pemasukan
+      </button>
+      <button class="tab-btn" data-tab="pengeluaran">
+        <i class="fas fa-receipt"></i> Pengeluaran
+      </button>
+    </div>
+  </nav>
+
+
+  <div class="main-content">
+    <!-- Tab Content -->
+    <div class="tab-content">
+      <!-- Inventori Tab -->
+      <div id="inventori" class="tab-pane active">
+        <div class="dashboard-stats">
+          <div class="stat-card">
+            <div class="stat-icon"><i class="fas fa-cube"></i></div>
+            <div class="stat-content">
+              <h3 id="inv-total-produk">10</h3>
+              <p>Total Produk</p>
+              <small>Jenis produk terdaftar</small>
+            </div>
+          </div>
+          <div class="stat-card info">
+            <div class="stat-icon"><i class="fas fa-dollar-sign"></i></div>
+            <div class="stat-content">
+              <h3 id="inv-nilai-inventori">Rp 966.6M</h3>
+              <p>Nilai Inventori</p>
+              <small>Total nilai stok</small>
+            </div>
+          </div>
+          <div class="stat-card warning">
+            <div class="stat-icon"><i class="fas fa-exclamation-triangle"></i></div>
+            <div class="stat-content">
+              <h3 id="inv-stok-rendah">3</h3>
+              <p>Stok Rendah</p>
+              <small>Perlu restok segera</small>
+            </div>
+          </div>
+          <div class="stat-card danger">
+            <div class="stat-icon"><i class="fas fa-times-circle"></i></div>
+            <div class="stat-content">
+              <h3 id="inv-stok-habis">1</h3>
+              <p>Stok Habis</p>
+              <small>Produk kosong</small>
+            </div>
+          </div>
+        </div>
+        <div class="content-header">
+          <h2>Master Data Inventori Produk</h2>
+          <button class="btn btn-primary" onclick="openAddModal('barang')">
+            <i class="fas fa-plus"></i> Tambah Produk Baru
+          </button>
+        </div>
+
+        <div class="table-controls">
+          <div class="table-control-left">
+            <label>Show 
+              <select id="entriesBarang" onchange="changeEntries('barang')">
+                <option value="10">10</option>
+                <option value="25">25</option>
+                <option value="50">50</option>
+                <option value="100">100</option>
+              </select>
+              entries
+            </label>
+          </div>
+          <div class="table-control-right">
+            <input type="text" id="searchBarang" placeholder="Search..." oninput="searchTable('barang')">
+          </div>
+        </div>
+
+        <div class="table-container">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Nama Produk</th>
+                <th>Supplier</th>
+                <th>Harga Beli</th>
+                <th>Stok Tersedia</th>
+                <th>Tanggal Update</th>
+                <th>Catatan</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="tableBarang">
+              <tr>
+                <td colspan="8" class="text-center">Memuat data...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        
+        <div class="pagination-container">
+          <div class="pagination-info" id="paginationInfoBarang">Showing 0 to 0 of 0 entries</div>
+          <div class="pagination" id="paginationBarang"></div>
+        </div>
+      </div>
+
+
+      <!-- Stok Barang Tab -->
+      <div id="stok" class="tab-pane">
+        <div class="dashboard-stats">
+          <div class="stat-card">
+            <div class="stat-icon"><i class="fas fa-truck"></i></div>
+            <div class="stat-content">
+              <h3 id="stok-total-penerimaan">6</h3>
+              <p>Total Penerimaan</p>
+              <small>Total transaksi masuk</small>
+            </div>
+          </div>
+          <div class="stat-card info">
+            <div class="stat-icon"><i class="fas fa-cube"></i></div>
+            <div class="stat-content">
+              <h3 id="stok-total-unit">180</h3>
+              <p>Total Unit Masuk</p>
+              <small>Unit diterima</small>
+            </div>
+          </div>
+          <div class="stat-card success">
+            <div class="stat-icon"><i class="fas fa-check-circle"></i></div>
+            <div class="stat-content">
+              <h3 id="stok-selesai">5</h3>
+              <p>Selesai Diproses</p>
+              <small>Barang siap dijual</small>
+            </div>
+          </div>
+          <div class="stat-card info">
+            <div class="stat-icon"><i class="fas fa-users"></i></div>
+            <div class="stat-content">
+              <h3 id="stok-total-supplier">4</h3>
+              <p>Total Supplier</p>
+              <small>Supplier aktif</small>
+            </div>
+          </div>
+        </div>
+        <div class="content-header">
+          <h2>Kelola Stok Barang</h2>
+          <button class="btn btn-primary" onclick="openAddModal('stok')">
+            <i class="fas fa-plus"></i> Update Stok
+          </button>
+        </div>
+
+        <div class="table-controls">
+          <div class="table-control-left">
+            <label>Show 
+              <select id="entriesStok" onchange="changeEntries('stok')">
+                <option value="10">10</option>
+                <option value="25">25</option>
+                <option value="50">50</option>
+                <option value="100">100</option>
+              </select>
+              entries
+            </label>
+          </div>
+          <div class="table-control-right">
+            <input type="text" id="searchStok" placeholder="Search..." oninput="searchTable('stok')">
+          </div>
+        </div>
+
+        <div class="table-container">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>ID Stok</th>
+                <th>Tanggal</th>
+                <th>Nama Barang</th>
+                <th>Stok Awal</th>
+                <th>Masuk</th>
+                <th>Keluar</th>
+                <th>Stok Akhir</th>
+                <th>Harga Beli</th>
+                <th>Harga Jual</th>
+                <th>Kategori</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="tableStok">
+              <tr>
+                <td colspan="11" class="text-center">Memuat data...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        
+        <div class="pagination-container">
+          <div class="pagination-info" id="paginationInfoStok">Showing 0 to 0 of 0 entries</div>
+          <div class="pagination" id="paginationStok"></div>
+        </div>
+      </div>
+
+
+      <!-- Pemasukan Tab -->
+      <div id="pemasukan" class="tab-pane">
+        <div class="dashboard-stats">
+          <div class="stat-card">
+            <div class="stat-icon"><i class="fas fa-shopping-cart"></i></div>
+            <div class="stat-content">
+              <h3 id="pemasukan-total-penjualan">7</h3>
+              <p>Total Penjualan</p>
+              <small>Transaksi terjual</small>
+            </div>
+          </div>
+          <div class="stat-card info">
+            <div class="stat-icon"><i class="fas fa-dollar-sign"></i></div>
+            <div class="stat-content">
+              <h3 id="pemasukan-total-pendapatan">Rp 61.7M</h3>
+              <p>Total Pendapatan</p>
+              <small>Revenue terkumpul</small>
+            </div>
+          </div>
+          <div class="stat-card info">
+            <div class="stat-icon"><i class="fas fa-arrow-up"></i></div>
+            <div class="stat-content">
+              <h3 id="pemasukan-unit-terjual">63</h3>
+              <p>Unit Terjual</p>
+              <small>Total unit terjual</small>
+            </div>
+          </div>
+          <div class="stat-card info">
+            <div class="stat-icon"><i class="fas fa-users"></i></div>
+            <div class="stat-content">
+              <h3 id="pemasukan-total-pelanggan">7</h3>
+              <p>Total Pelanggan</p>
+              <small>Pelanggan aktif</small>
+            </div>
+          </div>
+        </div>
+        <div class="content-header">
+          <h2>Transaksi Pemasukan</h2>
+          <div class="header-actions">
+            <button class="btn btn-success" onclick="generateReport('pemasukan')">
+              <i class="fas fa-file-excel"></i> Laporan
+            </button>
+            <button class="btn btn-primary" onclick="openAddModal('pemasukan')">
+              <i class="fas fa-plus"></i> Tambah Pemasukan
+            </button>
+          </div>
+        </div>
+
+        <div class="table-controls">
+          <div class="table-control-left">
+            <label>Show 
+              <select id="entriesPemasukan" onchange="changeEntries('pemasukan')">
+                <option value="10">10</option>
+                <option value="25">25</option>
+                <option value="50">50</option>
+                <option value="100">100</option>
+              </select>
+              entries
+            </label>
+          </div>
+          <div class="table-control-right">
+            <input type="text" id="searchPemasukan" placeholder="Search..." oninput="searchTable('pemasukan')">
+          </div>
+        </div>
+
+        <div class="table-container">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Tanggal</th>
+                <th>Nama Barang</th>
+                <th>Jumlah</th>
+                <th>Harga Modal</th>
+                <th>Harga Jual</th>
+                <th>Diskon (%)</th>
+                <th>Total Harga</th>
+                <th>Laba</th>
+                <th>Status</th>
+                <th>Total Ditarik</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="tablePemasukan">
+              <tr>
+                <td colspan="12" class="text-center">Memuat data...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        
+        <div class="pagination-container">
+          <div class="pagination-info" id="paginationInfoPemasukan">Showing 0 to 0 of 0 entries</div>
+          <div class="pagination" id="paginationPemasukan"></div>
+        </div>
+      </div>
+
+
+      <!-- Pengeluaran Tab -->
+      <div id="pengeluaran" class="tab-pane">
+        <div class="dashboard-stats">
+          <div class="stat-card">
+            <div class="stat-icon"><i class="fas fa-arrow-down"></i></div>
+            <div class="stat-content">
+              <h3 id="pengeluaran-total-pengeluaran">5</h3>
+              <p>Total Pengeluaran</p>
+              <small>Transaksi keluar</small>
+            </div>
+          </div>
+          <div class="stat-card danger">
+            <div class="stat-icon"><i class="fas fa-dollar-sign"></i></div>
+            <div class="stat-content">
+              <h3 id="pengeluaran-total-biaya">Rp 25.0M</h3>
+              <p>Total Biaya</p>
+              <small>Total pengeluaran</small>
+            </div>
+          </div>
+          <div class="stat-card warning">
+            <div class="stat-icon"><i class="fas fa-calendar-alt"></i></div>
+            <div class="stat-content">
+              <h3 id="pengeluaran-menunggu-proses">2</h3>
+              <p>Menunggu Proses</p>
+              <small>Pending approval</small>
+            </div>
+          </div>
+          <div class="stat-card info">
+            <div class="stat-icon"><i class="fas fa-cube"></i></div>
+            <div class="stat-content">
+              <h3 id="pengeluaran-kategori">3</h3>
+              <p>Kategori</p>
+              <small>Jenis pengeluaran</small>
+            </div>
+          </div>
+        </div>
+        <div class="content-header">
+          <h2>Transaksi Pengeluaran</h2>
+          <div class="header-actions">
+            <button class="btn btn-success" onclick="generateReport('pengeluaran')">
+              <i class="fas fa-file-excel"></i> Laporan
+            </button>
+            <button class="btn btn-primary" onclick="openAddModal('pengeluaran')">
+              <i class="fas fa-plus"></i> Tambah Pengeluaran
+            </button>
+          </div>
+        </div>
+
+        <div class="table-controls">
+          <div class="table-control-left">
+            <label>Show 
+              <select id="entriesPengeluaran" onchange="changeEntries('pengeluaran')">
+                <option value="10">10</option>
+                <option value="25">25</option>
+                <option value="50">50</option>
+                <option value="100">100</option>
+              </select>
+              entries
+            </label>
+          </div>
+          <div class="table-control-right">
+            <input type="text" id="searchPengeluaran" placeholder="Search..." oninput="searchTable('pengeluaran')">
+          </div>
+        </div>
+
+        <div class="table-container">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Tanggal</th>
+                <th>Nama Barang</th>
+                <th>Jumlah</th>
+                <th>Harga Satuan</th>
+                <th>Total</th>
+                <th>Kategori</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="tablePengeluaran">
+              <tr>
+                <td colspan="8" class="text-center">Memuat data...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        
+        <div class="pagination-container">
+          <div class="pagination-info" id="paginationInfoPengeluaran">Showing 0 to 0 of 0 entries</div>
+          <div class="pagination" id="paginationPengeluaran"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Tambah/Edit Barang -->
+  <div id="modalBarang" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 id="modalBarangTitle">Tambah Produk Baru</h3>
+        <button class="close-btn" onclick="closeModal('modalBarang')">
+          <i class="fas fa-times"></i>
+        </button>
+      </div>
+      <div class="modal-body">
+        <form id="formBarang">
+          <div class="form-group">
+            <label>Nama Produk</label>
+            <input type="text" id="nama_barang" placeholder="Masukkan nama produk" required>
+          </div>
+          <div class="form-group">
+            <label>Supplier</label>
+            <input type="text" id="supplier" placeholder="Nama supplier" required>
+          </div>
+          <div class="form-group">
+            <label>Harga Beli (Rp)</label>
+            <input type="number" id="harga_beli" placeholder="0" required>
+          </div>
+          <div class="form-group">
+            <label>Stok Tersedia</label>
+            <input type="number" id="stok_tersedia" placeholder="0" value="0">
+          </div>
+          <div class="form-group">
+            <label>Catatan</label>
+            <textarea id="catatan_barang" placeholder="Catatan tambahan (opsional)"></textarea>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeModal('modalBarang')">Batal</button>
+        <button class="btn btn-primary" onclick="submitBarang()">Simpan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Tambah Stok -->
+  <div id="modalStok" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>Tambah Stok</h3>
+        <button class="close-btn" onclick="closeModal('modalStok')">
+          <i class="fas fa-times"></i>
+        </button>
+      </div>
+      <div class="modal-body">
+        <form id="formStok">
+          <div class="form-group">
+            <label>Pilih Barang *</label>
+            <select id="id_barang_stok" required>
+              <option value="">-- Pilih Barang --</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Stok Awal</label>
+              <input type="number" id="stok_awal" placeholder="0" value="0">
+            </div>
+            <div class="form-group">
+              <label>Stok Masuk</label>
+              <input type="number" id="stok_masuk" placeholder="0" value="0">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Stok Keluar</label>
+              <input type="number" id="stok_keluar" placeholder="0" value="0">
+            </div>
+            <div class="form-group">
+              <label>Harga Beli (Rp)</label>
+              <input type="number" id="harga_beli_stok" placeholder="0" required>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Harga Jual (Rp)</label>
+              <input type="number" id="harga_jual_stok" placeholder="0" required>
+            </div>
+            <div class="form-group">
+              <label>Kategori</label>
+              <select id="kategori_stok">
+                <option value="Ready">Ready</option>
+                <option value="Pending">Pending</option>
+                <option value="Lainnya">Lainnya</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Catatan</label>
+            <textarea id="catatan_stok" placeholder="Catatan (opsional)"></textarea>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeModal('modalStok')">Batal</button>
+        <button class="btn btn-primary" onclick="submitStok()">Simpan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Tambah Pemasukan -->
+  <div id="modalPemasukan" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>Tambah Pemasukan</h3>
+        <button class="close-btn" onclick="closeModal('modalPemasukan')">
+          <i class="fas fa-times"></i>
+        </button>
+      </div>
+      <div class="modal-body">
+        <form id="formPemasukan">
+          <div class="form-group">
+            <label>Pilih Barang *</label>
+            <select id="id_barang_pemasukan" required>
+              <option value="">-- Pilih Barang --</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Jumlah Terjual *</label>
+              <input type="number" id="jumlah_terjual" placeholder="0" required>
+            </div>
+            <div class="form-group">
+              <label>Harga Jual Satuan (Rp) *</label>
+              <input type="number" id="harga_jual_satuan" placeholder="0" required>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Diskon (%) - Optional</label>
+            <input type="number" id="diskon_persen" placeholder="0" value="0" min="0" max="100">
+          </div>
+          <div class="form-group">
+            <label>Kategori *</label>
+            <select id="kategori_pemasukan" required>
+              <option value="Non Market">Non Market (Pembeli Langsung)</option>
+              <option value="Market">Market (Shopee/Marketplace)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Metode Pembayaran *</label>
+            <select id="metode_pembayaran" required>
+              <option value="Cash">Cash</option>
+              <option value="Transfer">Transfer</option>
+              <option value="COD">COD</option>
+              <option value="E-Wallet">E-Wallet</option>
+              <option value="Lainnya">Lainnya</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Catatan</label>
+            <textarea id="catatan_pemasukan" placeholder="Catatan (opsional)"></textarea>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeModal('modalPemasukan')">Batal</button>
+        <button class="btn btn-primary" onclick="submitPemasukan()">Simpan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Tambah Pengeluaran -->
+  <div id="modalPengeluaran" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>Tambah Pengeluaran</h3>
+        <button class="close-btn" onclick="closeModal('modalPengeluaran')">
+          <i class="fas fa-times"></i>
+        </button>
+      </div>
+      <div class="modal-body">
+        <form id="formPengeluaran">
+          <div class="form-group">
+            <label>Pilih Barang *</label>
+            <select id="id_barang_pengeluaran" required>
+              <option value="">-- Pilih Barang --</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Jumlah Barang *</label>
+              <input type="number" id="jumlah_barang_pengeluaran" placeholder="0" required>
+            </div>
+            <div class="form-group">
+              <label>Harga Satuan (Rp) *</label>
+              <input type="number" id="harga_satuan_pengeluaran" placeholder="0" required>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Kategori *</label>
+            <select id="kategori_pengeluaran" required>
+              <option value="Non Market">Non Market (Pembeli Langsung)</option>
+              <option value="Market">Market (Shopee/Marketplace)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Catatan</label>
+            <textarea id="catatan_pengeluaran" placeholder="Catatan (opsional)"></textarea>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeModal('modalPengeluaran')">Batal</button>
+        <button class="btn btn-primary" onclick="submitPengeluaran()">Simpan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <script src="js/app-new.js"></script>
+</body>
+</html>
