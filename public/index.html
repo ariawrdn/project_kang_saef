@@ -276,6 +276,9 @@
               </select>
               entries
             </label>
+            <button id="sortBtnPemasukan" class="btn btn-sm btn-secondary" onclick="toggleSorting('pemasukan')" title="Urutkan: Terbaru ke Terlama" style="margin-left: 10px;">
+              <i class="fas fa-sort-amount-down"></i> Urutkan
+            </button>
           </div>
           <div class="table-control-right">
             <input type="text" id="searchPemasukan" placeholder="Search..." oninput="searchTable('pemasukan')">
@@ -374,6 +377,9 @@
               </select>
               entries
             </label>
+            <button id="sortBtnPengeluaran" class="btn btn-sm btn-secondary" onclick="toggleSorting('pengeluaran')" title="Urutkan: Terbaru ke Terlama" style="margin-left: 10px;">
+              <i class="fas fa-sort-amount-down"></i> Urutkan
+            </button>
           </div>
           <div class="table-control-right">
             <input type="text" id="searchPengeluaran" placeholder="Search..." oninput="searchTable('pengeluaran')">
@@ -527,24 +533,63 @@
         <form id="formPemasukan">
           <div class="form-group">
             <label>Pilih Barang *</label>
-            <select id="id_barang_pemasukan" required>
+            <select id="id_barang_pemasukan" required onchange="updateStokInfo('pemasukan')">
               <option value="">-- Pilih Barang --</option>
             </select>
           </div>
+          
+          <!-- Info Stok Real-time -->
+          <div id="info_stok_pemasukan" class="alert alert-info" style="display:none; margin-bottom: 15px; padding: 10px; background: #e3f2fd; border-left: 4px solid #2196f3; border-radius: 4px;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <div>
+                <strong>📦 Stok Tersedia:</strong> <span id="stok_tersedia_pemasukan" style="font-size: 18px; font-weight: bold; color: #1976d2;">0</span> unit
+              </div>
+              <div>
+                <strong>💰 Harga Modal:</strong> <span id="harga_modal_pemasukan" style="font-weight: bold; color: #388e3c;">Rp 0</span>
+              </div>
+            </div>
+            <div style="margin-top: 8px; font-size: 12px; color: #666;">
+              <i class="fas fa-info-circle"></i> Pastikan jumlah terjual tidak melebihi stok tersedia
+            </div>
+          </div>
+          
           <div class="form-row">
             <div class="form-group">
               <label>Jumlah Terjual *</label>
-              <input type="number" id="jumlah_terjual" placeholder="0" required>
+              <input type="number" id="jumlah_terjual" placeholder="0" required oninput="validateStokPemasukan()">
             </div>
             <div class="form-group">
               <label>Harga Jual Satuan (Rp) *</label>
-              <input type="number" id="harga_jual_satuan" placeholder="0" required>
+              <input type="number" id="harga_jual_satuan" placeholder="0" required oninput="calculatePreviewPemasukan()">
             </div>
           </div>
           <div class="form-group">
             <label>Diskon (%) - Optional</label>
-            <input type="number" id="diskon_persen" placeholder="0" value="0" min="0" max="100">
+            <input type="number" id="diskon_persen" placeholder="0" value="0" min="0" max="100" oninput="calculatePreviewPemasukan()">
           </div>
+          
+          <!-- Preview Perhitungan -->
+          <div id="preview_perhitungan_pemasukan" class="alert alert-success" style="display:none; margin-bottom: 15px; padding: 12px; background: #f1f8e9; border-left: 4px solid #689f38; border-radius: 4px;">
+            <div style="font-size: 13px;">
+              <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
+                <span>Subtotal:</span>
+                <strong id="preview_subtotal_pemasukan">Rp 0</strong>
+              </div>
+              <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
+                <span>Diskon:</span>
+                <strong id="preview_diskon_pemasukan">Rp 0</strong>
+              </div>
+              <div style="display: flex; justify-content: space-between; margin-bottom: 5px; padding-top: 5px; border-top: 1px solid #ddd;">
+                <span><strong>Total Penjualan:</strong></span>
+                <strong style="color: #1976d2; font-size: 16px;" id="preview_total_pemasukan">Rp 0</strong>
+              </div>
+              <div style="display: flex; justify-content: space-between; padding-top: 5px; border-top: 1px solid #ddd;">
+                <span><strong>💰 Laba Kotor:</strong></span>
+                <strong style="color: #388e3c; font-size: 16px;" id="preview_laba_pemasukan">Rp 0</strong>
+              </div>
+            </div>
+          </div>
+          
           <div class="form-group">
             <label>Kategori *</label>
             <select id="kategori_pemasukan" required>
@@ -588,23 +633,54 @@
         <form id="formPengeluaran">
           <div class="form-group">
             <label>Pilih Barang *</label>
-            <select id="id_barang_pengeluaran" required>
+            <select id="id_barang_pengeluaran" required onchange="updateStokInfo('pengeluaran')">
               <option value="">-- Pilih Barang --</option>
             </select>
           </div>
+          
+          <!-- Info Stok Real-time -->
+          <div id="info_stok_pengeluaran" class="alert alert-info" style="display:none; margin-bottom: 15px; padding: 10px; background: #e3f2fd; border-left: 4px solid #2196f3; border-radius: 4px;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <div>
+                <strong>📦 Stok Saat Ini:</strong> <span id="stok_tersedia_pengeluaran" style="font-size: 18px; font-weight: bold; color: #1976d2;">0</span> unit
+              </div>
+              <div>
+                <strong>💰 Harga Beli Terakhir:</strong> <span id="harga_beli_pengeluaran" style="font-weight: bold; color: #388e3c;">Rp 0</span>
+              </div>
+            </div>
+            <div style="margin-top: 8px; font-size: 12px; color: #666;">
+              <i class="fas fa-info-circle"></i> Kategori "Market" atau "Non Market" akan menambah stok otomatis
+            </div>
+          </div>
+          
           <div class="form-row">
             <div class="form-group">
               <label>Jumlah Barang *</label>
-              <input type="number" id="jumlah_barang_pengeluaran" placeholder="0" required>
+              <input type="number" id="jumlah_barang_pengeluaran" placeholder="0" required oninput="calculatePreviewPengeluaran()">
             </div>
             <div class="form-group">
               <label>Harga Satuan (Rp) *</label>
-              <input type="number" id="harga_satuan_pengeluaran" placeholder="0" required>
+              <input type="number" id="harga_satuan_pengeluaran" placeholder="0" required oninput="calculatePreviewPengeluaran()">
             </div>
           </div>
+          
+          <!-- Preview Perhitungan -->
+          <div id="preview_perhitungan_pengeluaran" class="alert alert-warning" style="display:none; margin-bottom: 15px; padding: 12px; background: #fff3e0; border-left: 4px solid #f57c00; border-radius: 4px;">
+            <div style="font-size: 13px;">
+              <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
+                <span><strong>💸 Total Biaya:</strong></span>
+                <strong style="color: #e65100; font-size: 16px;" id="preview_total_pengeluaran">Rp 0</strong>
+              </div>
+              <div id="preview_stok_baru_pengeluaran" style="display: flex; justify-content: space-between; margin-top: 8px; padding-top: 8px; border-top: 1px solid #ddd;">
+                <span><strong>📦 Stok Setelah Transaksi:</strong></span>
+                <strong style="color: #1976d2; font-size: 16px;" id="stok_baru_pengeluaran">0 unit</strong>
+              </div>
+            </div>
+          </div>
+          
           <div class="form-group">
             <label>Kategori *</label>
-            <select id="kategori_pengeluaran" required>
+            <select id="kategori_pengeluaran" required onchange="calculatePreviewPengeluaran()">
               <option value="Non Market">Non Market (Pembeli Langsung)</option>
               <option value="Market">Market (Shopee/Marketplace)</option>
             </select>

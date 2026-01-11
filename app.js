@@ -291,21 +291,31 @@ app.post('/api/pemasukan', async (req, res) => {
     
     // Get barang data untuk auto-fill nama dan harga modal
     const barangData = await sheetsHelper.getSheetData('Data_Barang');
-    const barang = barangData.slice(1).find(row => row[0] === id_barang);
+    const barangIndex = barangData.slice(1).findIndex(row => row[0] === id_barang);
     
-    if (!barang) {
+    if (barangIndex === -1) {
       return res.status(404).json({ success: false, error: 'Barang tidak ditemukan' });
     }
     
+    const barang = barangData.slice(1)[barangIndex];
     const nama_barang = barang[1];
     const harga_modal = parseFloat(barang[3]) || 0;
+    const stok_tersedia_sekarang = parseInt(barang[4]) || 0;
+    const jumlah = parseInt(jumlah_terjual) || 0;
+    
+    // VALIDASI: Cek apakah stok cukup
+    if (stok_tersedia_sekarang < jumlah) {
+      return res.status(400).json({ 
+        success: false, 
+        error: `Stok tidak cukup! Stok tersedia: ${stok_tersedia_sekarang}, diminta: ${jumlah}` 
+      });
+    }
     
     // Generate ID
     const id_pemasukan = await sheetsHelper.generateId('Pemasukan', 'MSK');
     const tanggal_in = new Date().toLocaleDateString('id-ID');
     
     // Calculate all formulas
-    const jumlah = parseInt(jumlah_terjual) || 0;
     const harga_satuan = parseFloat(harga_jual_satuan) || 0;
     const diskon = parseFloat(diskon_persen) || 0;
     
@@ -319,6 +329,7 @@ app.post('/api/pemasukan', async (req, res) => {
     const tanggal_penarikan = '';
     const keuntungan_bersih = 0; // Will be updated after approval
     
+    // 1. TAMBAH PEMASUKAN
     await sheetsHelper.appendSheetData('Pemasukan', [
       id_pemasukan,
       tanggal_in,
@@ -341,7 +352,37 @@ app.post('/api/pemasukan', async (req, res) => {
       catatan || '',
     ]);
     
-    res.json({ success: true, message: 'Data pemasukan berhasil ditambahkan', id_pemasukan });
+    // 2. UPDATE STOK BARANG (KURANGI stok_tersedia)
+    const stok_baru = stok_tersedia_sekarang - jumlah;
+    barang[4] = stok_baru;
+    barang[5] = tanggal_in; // Update tanggal_update
+    
+    await sheetsHelper.updateSheetData('Data_Barang', `A${barangIndex + 2}:G${barangIndex + 2}`, barang);
+    
+    // 3. CATAT KE STOK_BARANG (stock movement)
+    const id_stok = await sheetsHelper.generateId('Stok_Barang', 'STK');
+    await sheetsHelper.appendSheetData('Stok_Barang', [
+      id_stok,
+      tanggal_in,
+      id_barang,
+      nama_barang,
+      stok_tersedia_sekarang, // stok_awal
+      0, // stok_masuk
+      jumlah, // stok_keluar (PENJUALAN)
+      stok_baru, // stok_akhir
+      harga_modal, // harga_beli
+      harga_satuan, // harga_jual
+      'Ready', // kategori
+      `Penjualan ${id_pemasukan}`, // catatan
+    ]);
+    
+    res.json({ 
+      success: true, 
+      message: 'Penjualan berhasil dicatat. Stok berkurang.', 
+      id_pemasukan,
+      stok_sebelum: stok_tersedia_sekarang,
+      stok_sesudah: stok_baru
+    });
   } catch (error) {
     console.error('Error adding pemasukan:', error);
     res.status(500).json({ success: false, error: error.message });
@@ -354,50 +395,82 @@ app.put('/api/pemasukan/:id', async (req, res) => {
     const { id } = req.params;
     const { id_barang, harga_jual_satuan, jumlah_terjual, diskon_persen, kategori, metode_pembayaran, catatan } = req.body;
     
+    // Get existing pemasukan data
+    const pemasukanData = await sheetsHelper.getSheetData('Pemasukan');
+    const pemasukanIndex = pemasukanData.findIndex(row => row[0] === id);
+    
+    if (pemasukanIndex === -1) {
+      return res.status(404).json({ success: false, error: 'Data pemasukan tidak ditemukan' });
+    }
+    
+    const existingPemasukan = pemasukanData[pemasukanIndex];
+    const old_id_barang = existingPemasukan[2];
+    const old_jumlah = parseInt(existingPemasukan[6]) || 0;
+    const new_jumlah = parseInt(jumlah_terjual) || 0;
+    
     // Get barang data
     const barangData = await sheetsHelper.getSheetData('Data_Barang');
-    const barang = barangData.slice(1).find(row => row[0] === id_barang);
+    const barangIndex = barangData.slice(1).findIndex(row => row[0] === id_barang);
     
-    if (!barang) {
+    if (barangIndex === -1) {
       return res.status(404).json({ success: false, error: 'Barang tidak ditemukan' });
     }
     
+    const barang = barangData.slice(1)[barangIndex];
     const nama_barang = barang[1];
     const harga_modal = parseFloat(barang[3]) || 0;
+    const stok_sekarang = parseInt(barang[4]) || 0;
     
-    // Calculate formulas
-    const jumlah = parseInt(jumlah_terjual) || 0;
-    const harga_satuan = parseFloat(harga_jual_satuan) || 0;
-    const diskon = parseFloat(diskon_persen) || 0;
-    const diskon_nominal = (harga_satuan * jumlah * diskon) / 100;
-    const harga_jual_total = (harga_satuan * jumlah) - diskon_nominal;
-    const total_modal = harga_modal * jumlah;
-    const laba_kotor = harga_jual_total - total_modal;
-    
-    // Find row index
-    const data = await sheetsHelper.getSheetData('Pemasukan');
-    const rowIndex = data.findIndex(row => row[0] === id);
-    
-    if (rowIndex === -1) {
-      return res.status(404).json({ success: false, error: 'Data tidak ditemukan' });
+    // Calculate stock adjustment
+    let stok_adjustment = 0;
+    if (old_id_barang === id_barang) {
+      // Same barang: adjust by difference
+      stok_adjustment = old_jumlah - new_jumlah; // If sold more, stock reduces more
+    } else {
+      // Different barang: return old stock, reduce new stock
+      const oldBarangIndex = barangData.slice(1).findIndex(row => row[0] === old_id_barang);
+      if (oldBarangIndex !== -1) {
+        const oldBarang = barangData.slice(1)[oldBarangIndex];
+        const oldStok = parseInt(oldBarang[4]) || 0;
+        oldBarang[4] = oldStok + old_jumlah; // Return stock
+        oldBarang[5] = new Date().toLocaleDateString('id-ID');
+        await sheetsHelper.updateSheetData('Data_Barang', `A${oldBarangIndex + 2}:G${oldBarangIndex + 2}`, oldBarang);
+      }
+      stok_adjustment = -new_jumlah; // Reduce new barang stock
     }
     
-    // Keep existing approval data
-    const existingRow = data[rowIndex];
-    const status_approval = existingRow[12] || 'Pending';
-    const total_ditarik = existingRow[13] || '0';
-    const tanggal_penarikan = existingRow[14] || '';
-    const keuntungan_bersih = existingRow[15] || '0';
+    const stok_baru = stok_sekarang + stok_adjustment;
     
-    // Update row
-    await sheetsHelper.updateSheetData('Pemasukan', rowIndex + 1, [
+    if (stok_baru < 0) {
+      return res.status(400).json({ 
+        success: false, 
+        error: `Stok tidak cukup! Stok tersedia: ${stok_sekarang}, diperlukan: ${new_jumlah}` 
+      });
+    }
+    
+    // Calculate formulas
+    const harga_satuan = parseFloat(harga_jual_satuan) || 0;
+    const diskon = parseFloat(diskon_persen) || 0;
+    const diskon_nominal = (harga_satuan * new_jumlah * diskon) / 100;
+    const harga_jual_total = (harga_satuan * new_jumlah) - diskon_nominal;
+    const total_modal = harga_modal * new_jumlah;
+    const laba_kotor = harga_jual_total - total_modal;
+    
+    // Keep existing approval data
+    const status_approval = existingPemasukan[12] || 'Pending';
+    const total_ditarik = existingPemasukan[13] || '0';
+    const tanggal_penarikan = existingPemasukan[14] || '';
+    const keuntungan_bersih = existingPemasukan[15] || '0';
+    
+    // Update pemasukan
+    await sheetsHelper.updateSheetData('Pemasukan', `A${pemasukanIndex + 1}:S${pemasukanIndex + 1}`, [
       id,
-      existingRow[1], // Keep original date
+      existingPemasukan[1], // Keep original date
       id_barang,
       nama_barang,
       harga_modal,
       harga_satuan,
-      jumlah,
+      new_jumlah,
       diskon,
       diskon_nominal,
       harga_jual_total,
@@ -412,7 +485,17 @@ app.put('/api/pemasukan/:id', async (req, res) => {
       catatan || '',
     ]);
     
-    res.json({ success: true, message: 'Data pemasukan berhasil diupdate' });
+    // Update stock in Data_Barang
+    barang[4] = stok_baru;
+    barang[5] = new Date().toLocaleDateString('id-ID');
+    await sheetsHelper.updateSheetData('Data_Barang', `A${barangIndex + 2}:G${barangIndex + 2}`, barang);
+    
+    res.json({ 
+      success: true, 
+      message: 'Data pemasukan berhasil diupdate. Stok disesuaikan.',
+      stok_adjustment: stok_adjustment,
+      stok_baru: stok_baru
+    });
   } catch (error) {
     console.error('Error updating pemasukan:', error);
     res.status(500).json({ success: false, error: error.message });
@@ -450,31 +533,94 @@ app.post('/api/pengeluaran', async (req, res) => {
     
     // Get barang data untuk auto-fill nama
     const barangData = await sheetsHelper.getSheetData('Data_Barang');
-    const barang = barangData.slice(1).find(row => row[0] === id_barang);
+    const barangIndex = barangData.slice(1).findIndex(row => row[0] === id_barang);
     
-    if (!barang) {
+    if (barangIndex === -1) {
       return res.status(404).json({ success: false, error: 'Barang tidak ditemukan' });
     }
     
+    const barang = barangData.slice(1)[barangIndex];
     const nama_barang = barang[1];
+    const stok_tersedia_sekarang = parseInt(barang[4]) || 0;
+    const jumlah = parseInt(jumlah_barang) || 0;
     
     const id_pengeluaran = await sheetsHelper.generateId('Pengeluaran', 'OUT');
     const tanggal_out = new Date().toLocaleDateString('id-ID');
-    const harga_total = (parseInt(jumlah_barang) || 0) * (parseFloat(harga_satuan) || 0);
+    const harga_total = jumlah * (parseFloat(harga_satuan) || 0);
     
-    await sheetsHelper.appendSheetData('Pengeluaran', [
-      id_pengeluaran,
-      tanggal_out,
-      id_barang,
-      nama_barang,
-      jumlah_barang,
-      harga_satuan,
-      harga_total,
-      kategori,
-      catatan || '',
-    ]);
+    // Kategori validation: Hanya "Market" dan "Non Market" yang menambah stok
+    const kategoriTambahStok = ['Market', 'Non Market'];
+    const shouldUpdateStock = kategoriTambahStok.includes(kategori);
     
-    res.json({ success: true, message: 'Data pengeluaran berhasil ditambahkan', id_pengeluaran });
+    let stok_baru = stok_tersedia_sekarang;
+    
+    if (shouldUpdateStock) {
+      // 1. TAMBAH PENGELUARAN
+      await sheetsHelper.appendSheetData('Pengeluaran', [
+        id_pengeluaran,
+        tanggal_out,
+        id_barang,
+        nama_barang,
+        jumlah,
+        harga_satuan,
+        harga_total,
+        kategori,
+        catatan || '',
+      ]);
+      
+      // 2. UPDATE STOK BARANG (TAMBAH stok_tersedia)
+      stok_baru = stok_tersedia_sekarang + jumlah;
+      barang[4] = stok_baru;
+      barang[3] = harga_satuan; // Update harga_beli dengan harga terbaru
+      barang[5] = tanggal_out; // Update tanggal_update
+      
+      await sheetsHelper.updateSheetData('Data_Barang', `A${barangIndex + 2}:G${barangIndex + 2}`, barang);
+      
+      // 3. CATAT KE STOK_BARANG (stock movement)
+      const id_stok = await sheetsHelper.generateId('Stok_Barang', 'STK');
+      await sheetsHelper.appendSheetData('Stok_Barang', [
+        id_stok,
+        tanggal_out,
+        id_barang,
+        nama_barang,
+        stok_tersedia_sekarang, // stok_awal
+        jumlah, // stok_masuk (PEMBELIAN)
+        0, // stok_keluar
+        stok_baru, // stok_akhir
+        harga_satuan, // harga_beli
+        0, // harga_jual (belum ada)
+        'Stock update', // kategori
+        `Pembelian ${id_pengeluaran} - ${kategori}`, // catatan
+      ]);
+      
+      res.json({ 
+        success: true, 
+        message: `Pembelian berhasil dicatat (${kategori}). Stok bertambah.`, 
+        id_pengeluaran,
+        stok_sebelum: stok_tersedia_sekarang,
+        stok_sesudah: stok_baru
+      });
+    } else {
+      // Kategori lain (seperti "BELANJA") tidak mempengaruhi stok
+      await sheetsHelper.appendSheetData('Pengeluaran', [
+        id_pengeluaran,
+        tanggal_out,
+        id_barang,
+        nama_barang,
+        jumlah,
+        harga_satuan,
+        harga_total,
+        kategori,
+        catatan || '',
+      ]);
+      
+      res.json({ 
+        success: true, 
+        message: `Pengeluaran berhasil dicatat (${kategori}). Stok tidak berubah.`, 
+        id_pengeluaran,
+        stok_tetap: stok_tersedia_sekarang
+      });
+    }
   } catch (error) {
     console.error('Error adding pengeluaran:', error);
     res.status(500).json({ success: false, error: error.message });
@@ -487,39 +633,98 @@ app.put('/api/pengeluaran/:id', async (req, res) => {
     const { id } = req.params;
     const { id_barang, jumlah_barang, harga_satuan, kategori, catatan } = req.body;
     
+    // Get existing pengeluaran data
+    const pengeluaranData = await sheetsHelper.getSheetData('Pengeluaran');
+    const pengeluaranIndex = pengeluaranData.findIndex(row => row[0] === id);
+    
+    if (pengeluaranIndex === -1) {
+      return res.status(404).json({ success: false, error: 'Data pengeluaran tidak ditemukan' });
+    }
+    
+    const existingPengeluaran = pengeluaranData[pengeluaranIndex];
+    const old_id_barang = existingPengeluaran[2];
+    const old_jumlah = parseInt(existingPengeluaran[4]) || 0;
+    const old_kategori = existingPengeluaran[7];
+    const new_jumlah = parseInt(jumlah_barang) || 0;
+    
     // Get barang data
     const barangData = await sheetsHelper.getSheetData('Data_Barang');
-    const barang = barangData.slice(1).find(row => row[0] === id_barang);
+    const barangIndex = barangData.slice(1).findIndex(row => row[0] === id_barang);
     
-    if (!barang) {
+    if (barangIndex === -1) {
       return res.status(404).json({ success: false, error: 'Barang tidak ditemukan' });
     }
     
+    const barang = barangData.slice(1)[barangIndex];
     const nama_barang = barang[1];
-    const harga_total = (parseInt(jumlah_barang) || 0) * (parseFloat(harga_satuan) || 0);
+    const stok_sekarang = parseInt(barang[4]) || 0;
+    const harga_total = new_jumlah * (parseFloat(harga_satuan) || 0);
     
-    // Find row index
-    const data = await sheetsHelper.getSheetData('Pengeluaran');
-    const rowIndex = data.findIndex(row => row[0] === id);
+    const kategoriTambahStok = ['Market', 'Non Market'];
+    const oldShouldUpdateStock = kategoriTambahStok.includes(old_kategori);
+    const newShouldUpdateStock = kategoriTambahStok.includes(kategori);
     
-    if (rowIndex === -1) {
-      return res.status(404).json({ success: false, error: 'Data tidak ditemukan' });
+    let stok_baru = stok_sekarang;
+    
+    // Calculate stock adjustment
+    if (old_id_barang === id_barang) {
+      // Same barang
+      if (oldShouldUpdateStock && newShouldUpdateStock) {
+        // Both affect stock: adjust by difference
+        stok_baru = stok_sekarang - old_jumlah + new_jumlah;
+      } else if (oldShouldUpdateStock && !newShouldUpdateStock) {
+        // Changed to non-stock category: remove old stock addition
+        stok_baru = stok_sekarang - old_jumlah;
+      } else if (!oldShouldUpdateStock && newShouldUpdateStock) {
+        // Changed to stock category: add new stock
+        stok_baru = stok_sekarang + new_jumlah;
+      }
+      // else: both don't affect stock, no change
+    } else {
+      // Different barang
+      if (oldShouldUpdateStock) {
+        const oldBarangIndex = barangData.slice(1).findIndex(row => row[0] === old_id_barang);
+        if (oldBarangIndex !== -1) {
+          const oldBarang = barangData.slice(1)[oldBarangIndex];
+          const oldStok = parseInt(oldBarang[4]) || 0;
+          oldBarang[4] = Math.max(0, oldStok - old_jumlah); // Remove old addition
+          oldBarang[5] = new Date().toLocaleDateString('id-ID');
+          await sheetsHelper.updateSheetData('Data_Barang', `A${oldBarangIndex + 2}:G${oldBarangIndex + 2}`, oldBarang);
+        }
+      }
+      
+      if (newShouldUpdateStock) {
+        stok_baru = stok_sekarang + new_jumlah;
+      }
     }
     
-    // Update row
-    await sheetsHelper.updateSheetData('Pengeluaran', rowIndex + 1, [
+    // Update pengeluaran
+    await sheetsHelper.updateSheetData('Pengeluaran', `A${pengeluaranIndex + 1}:I${pengeluaranIndex + 1}`, [
       id,
-      data[rowIndex][1], // Keep original date
+      existingPengeluaran[1], // Keep original date
       id_barang,
       nama_barang,
-      jumlah_barang,
+      new_jumlah,
       harga_satuan,
       harga_total,
       kategori,
       catatan || '',
     ]);
     
-    res.json({ success: true, message: 'Data pengeluaran berhasil diupdate' });
+    // Update stock in Data_Barang if needed
+    if (stok_baru !== stok_sekarang) {
+      barang[4] = stok_baru;
+      barang[3] = harga_satuan; // Update harga_beli
+      barang[5] = new Date().toLocaleDateString('id-ID');
+      await sheetsHelper.updateSheetData('Data_Barang', `A${barangIndex + 2}:G${barangIndex + 2}`, barang);
+    }
+    
+    res.json({ 
+      success: true, 
+      message: 'Data pengeluaran berhasil diupdate.',
+      stok_sebelum: stok_sekarang,
+      stok_sesudah: stok_baru
+    });
   } catch (error) {
     console.error('Error updating pengeluaran:', error);
     res.status(500).json({ success: false, error: error.message });
@@ -744,6 +949,120 @@ app.post('/api/pemasukan/:id/withdraw', async (req, res) => {
     });
   } catch (error) {
     console.error('Error withdrawing:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// ==================== DELETE ENDPOINTS WITH STOCK ADJUSTMENT ====================
+
+// Delete pemasukan (restore stock)
+app.delete('/api/pemasukan/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    
+    // Get pemasukan data to restore stock
+    const pemasukanData = await sheetsHelper.getSheetData('Pemasukan');
+    const pemasukanIndex = pemasukanData.findIndex(row => row[0] === id);
+    
+    if (pemasukanIndex === -1) {
+      return res.status(404).json({ success: false, error: 'Data tidak ditemukan' });
+    }
+    
+    const pemasukan = pemasukanData[pemasukanIndex];
+    const id_barang = pemasukan[2];
+    const jumlah_terjual = parseInt(pemasukan[6]) || 0;
+    
+    // Restore stock to Data_Barang
+    const barangData = await sheetsHelper.getSheetData('Data_Barang');
+    const barangIndex = barangData.slice(1).findIndex(row => row[0] === id_barang);
+    
+    if (barangIndex !== -1) {
+      const barang = barangData.slice(1)[barangIndex];
+      const stok_sekarang = parseInt(barang[4]) || 0;
+      barang[4] = stok_sekarang + jumlah_terjual; // Restore stock
+      barang[5] = new Date().toLocaleDateString('id-ID');
+      await sheetsHelper.updateSheetData('Data_Barang', `A${barangIndex + 2}:G${barangIndex + 2}`, barang);
+    }
+    
+    // Delete pemasukan
+    await sheetsHelper.deleteSheetRow('Pemasukan', pemasukanIndex + 1);
+    
+    res.json({ 
+      success: true, 
+      message: 'Data pemasukan berhasil dihapus. Stok dikembalikan.',
+      stok_dikembalikan: jumlah_terjual
+    });
+  } catch (error) {
+    console.error('Error deleting pemasukan:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// Delete pengeluaran (adjust stock)
+app.delete('/api/pengeluaran/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    
+    // Get pengeluaran data to adjust stock
+    const pengeluaranData = await sheetsHelper.getSheetData('Pengeluaran');
+    const pengeluaranIndex = pengeluaranData.findIndex(row => row[0] === id);
+    
+    if (pengeluaranIndex === -1) {
+      return res.status(404).json({ success: false, error: 'Data tidak ditemukan' });
+    }
+    
+    const pengeluaran = pengeluaranData[pengeluaranIndex];
+    const id_barang = pengeluaran[2];
+    const jumlah_barang = parseInt(pengeluaran[4]) || 0;
+    const kategori = pengeluaran[7];
+    
+    const kategoriTambahStok = ['Market', 'Non Market'];
+    const shouldUpdateStock = kategoriTambahStok.includes(kategori);
+    
+    // Remove stock from Data_Barang if it was added
+    if (shouldUpdateStock) {
+      const barangData = await sheetsHelper.getSheetData('Data_Barang');
+      const barangIndex = barangData.slice(1).findIndex(row => row[0] === id_barang);
+      
+      if (barangIndex !== -1) {
+        const barang = barangData.slice(1)[barangIndex];
+        const stok_sekarang = parseInt(barang[4]) || 0;
+        barang[4] = Math.max(0, stok_sekarang - jumlah_barang); // Remove added stock
+        barang[5] = new Date().toLocaleDateString('id-ID');
+        await sheetsHelper.updateSheetData('Data_Barang', `A${barangIndex + 2}:G${barangIndex + 2}`, barang);
+      }
+    }
+    
+    // Delete pengeluaran
+    await sheetsHelper.deleteSheetRow('Pengeluaran', pengeluaranIndex + 1);
+    
+    res.json({ 
+      success: true, 
+      message: shouldUpdateStock 
+        ? 'Data pengeluaran berhasil dihapus. Stok dikurangi.' 
+        : 'Data pengeluaran berhasil dihapus.',
+      stok_dikurangi: shouldUpdateStock ? jumlah_barang : 0
+    });
+  } catch (error) {
+    console.error('Error deleting pengeluaran:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// Delete stok
+app.delete('/api/stok/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const data = await sheetsHelper.getSheetData('Stok_Barang');
+    const rowIndex = data.findIndex(row => row[0] === id);
+    
+    if (rowIndex === -1) {
+      return res.status(404).json({ success: false, error: 'Data tidak ditemukan' });
+    }
+    
+    await sheetsHelper.deleteSheetRow('Stok_Barang', rowIndex + 1);
+    res.json({ success: true, message: 'Data stok berhasil dihapus' });
+  } catch (error) {
     res.status(500).json({ success: false, error: error.message });
   }
 });

@@ -23,6 +23,14 @@ const paginationState = {
   pengeluaran: { currentPage: 1, entriesPerPage: 10, filteredData: [] },
 };
 
+// Sorting state for each table (default: newest first)
+const sortingState = {
+  barang: 'newest',
+  stok: 'newest',
+  pemasukan: 'newest',
+  pengeluaran: 'newest'
+};
+
 // ==================== INIT ====================
 document.addEventListener('DOMContentLoaded', () => {
   console.log('DOM loaded, initializing...');
@@ -69,6 +77,15 @@ function openAddModal(type) {
   // Reset form
   const form = modal.querySelector('form');
   if (form) form.reset();
+  
+  // Reset info boxes
+  if (type === 'pemasukan') {
+    document.getElementById('info_stok_pemasukan').style.display = 'none';
+    document.getElementById('preview_perhitungan_pemasukan').style.display = 'none';
+  } else if (type === 'pengeluaran') {
+    document.getElementById('info_stok_pengeluaran').style.display = 'none';
+    document.getElementById('preview_perhitungan_pengeluaran').style.display = 'none';
+  }
   
   // Load dropdown barang untuk pemasukan, pengeluaran, dan stok
   if (type === 'pemasukan' || type === 'pengeluaran' || type === 'stok') {
@@ -183,6 +200,8 @@ async function loadBarang() {
     if (result.success) {
       allBarang = result.data;
       paginationState.barang.filteredData = allBarang;
+      // Sort by default (newest first)
+      applySorting('barang');
       renderBarangTable();
     }
   } catch (error) {
@@ -285,13 +304,16 @@ function editBarang(idBarang) {
   document.getElementById('harga_beli').value = item.harga_beli;
   document.getElementById('stok_tersedia').value = item.stok_tersedia || '0';
   document.getElementById('catatan_barang').value = item.catatan || '';
-  
-  // Update modal title
-  const modalTitle = document.querySelector('#modalBarang .modal-header h2');
-  if (modalTitle) modalTitle.textContent = 'Edit Data Barang';
-  
-  // Open modal
-  openAddModal('barang');
+  // Tidak ada info box khusus barang
+
+  // Open modal setelah data diisi
+  const modal = document.getElementById('modalBarang');
+  if (modal) {
+    modal.classList.add('show');
+    // Update modal title
+    const modalTitle = modal.querySelector('.modal-header h2');
+    if (modalTitle) modalTitle.textContent = 'Edit Data Barang';
+  }
 }
 
 // ==================== PEMASUKAN ====================
@@ -303,6 +325,8 @@ async function loadPemasukan() {
     if (result.success) {
       allPemasukan = result.data;
       paginationState.pemasukan.filteredData = allPemasukan;
+      // Sort by default (newest first)
+      applySorting('pemasukan');
       renderPemasukanTable();
     }
   } catch (error) {
@@ -374,6 +398,9 @@ async function loadBarangDropdown(type) {
     const result = await response.json();
     
     if (result.success) {
+      // Store in global for quick access
+      allBarang = result.data;
+      
       let selectId = '';
       if (type === 'pemasukan') selectId = 'id_barang_pemasukan';
       else if (type === 'pengeluaran') selectId = 'id_barang_pengeluaran';
@@ -383,12 +410,151 @@ async function loadBarangDropdown(type) {
       
       if (select) {
         select.innerHTML = '<option value="">-- Pilih Barang --</option>' +
-          result.data.map(b => `<option value="${b.id_barang}" data-nama="${b.nama_barang}" data-harga="${b.harga_beli}">${b.nama_barang} (${b.id_barang})</option>`).join('');
+          result.data.map(b => `<option value="${b.id_barang}" 
+            data-nama="${b.nama_barang}" 
+            data-harga="${b.harga_beli}"
+            data-stok="${b.stok_tersedia}"
+          >${b.nama_barang} (${b.id_barang}) - Stok: ${b.stok_tersedia}</option>`).join('');
         console.log('Dropdown loaded:', result.data.length, 'items');
       }
     }
   } catch (error) {
     console.error('Error loading barang dropdown:', error);
+  }
+}
+
+// ==================== AUTO-FILL & REAL-TIME INFO ====================
+
+function updateStokInfo(type) {
+  let selectId, infoBoxId, stokSpanId, hargaSpanId;
+  
+  if (type === 'pemasukan') {
+    selectId = 'id_barang_pemasukan';
+    infoBoxId = 'info_stok_pemasukan';
+    stokSpanId = 'stok_tersedia_pemasukan';
+    hargaSpanId = 'harga_modal_pemasukan';
+  } else if (type === 'pengeluaran') {
+    selectId = 'id_barang_pengeluaran';
+    infoBoxId = 'info_stok_pengeluaran';
+    stokSpanId = 'stok_tersedia_pengeluaran';
+    hargaSpanId = 'harga_beli_pengeluaran';
+  }
+  
+  const select = document.getElementById(selectId);
+  const selectedOption = select.options[select.selectedIndex];
+  const infoBox = document.getElementById(infoBoxId);
+  
+  if (select.value && selectedOption) {
+    const stok = selectedOption.getAttribute('data-stok') || '0';
+    const harga = selectedOption.getAttribute('data-harga') || '0';
+    
+    // Update info display
+    document.getElementById(stokSpanId).textContent = stok;
+    document.getElementById(hargaSpanId).textContent = formatRupiah(harga);
+    
+    // Show info box
+    infoBox.style.display = 'block';
+    
+    // Auto-fill harga for pengeluaran
+    if (type === 'pengeluaran') {
+      document.getElementById('harga_satuan_pengeluaran').value = harga;
+    }
+    
+    // Trigger calculation
+    if (type === 'pemasukan') {
+      calculatePreviewPemasukan();
+    } else if (type === 'pengeluaran') {
+      calculatePreviewPengeluaran();
+    }
+  } else {
+    infoBox.style.display = 'none';
+  }
+}
+
+function validateStokPemasukan() {
+  const select = document.getElementById('id_barang_pemasukan');
+  const selectedOption = select.options[select.selectedIndex];
+  const jumlahInput = document.getElementById('jumlah_terjual');
+  
+  if (select.value && selectedOption) {
+    const stokTersedia = parseInt(selectedOption.getAttribute('data-stok') || '0');
+    const jumlahTerjual = parseInt(jumlahInput.value || '0');
+    
+    if (jumlahTerjual > stokTersedia) {
+      jumlahInput.style.borderColor = 'red';
+      jumlahInput.title = `Stok tidak cukup! Maksimal: ${stokTersedia}`;
+    } else {
+      jumlahInput.style.borderColor = '';
+      jumlahInput.title = '';
+    }
+  }
+  
+  calculatePreviewPemasukan();
+}
+
+function calculatePreviewPemasukan() {
+  const select = document.getElementById('id_barang_pemasukan');
+  const selectedOption = select.options[select.selectedIndex];
+  const jumlah = parseInt(document.getElementById('jumlah_terjual').value || '0');
+  const hargaJual = parseFloat(document.getElementById('harga_jual_satuan').value || '0');
+  const diskon = parseFloat(document.getElementById('diskon_persen').value || '0');
+  
+  const previewBox = document.getElementById('preview_perhitungan_pemasukan');
+  
+  if (select.value && jumlah > 0 && hargaJual > 0) {
+    const hargaModal = parseFloat(selectedOption.getAttribute('data-harga') || '0');
+    
+    const subtotal = hargaJual * jumlah;
+    const diskonNominal = subtotal * (diskon / 100);
+    const totalPenjualan = subtotal - diskonNominal;
+    const totalModal = hargaModal * jumlah;
+    const laba = totalPenjualan - totalModal;
+    
+    // Update preview
+    document.getElementById('preview_subtotal_pemasukan').textContent = formatRupiah(subtotal);
+    document.getElementById('preview_diskon_pemasukan').textContent = formatRupiah(diskonNominal);
+    document.getElementById('preview_total_pemasukan').textContent = formatRupiah(totalPenjualan);
+    document.getElementById('preview_laba_pemasukan').textContent = formatRupiah(laba);
+    document.getElementById('preview_laba_pemasukan').style.color = laba >= 0 ? '#388e3c' : '#d32f2f';
+    
+    previewBox.style.display = 'block';
+  } else {
+    previewBox.style.display = 'none';
+  }
+}
+
+function calculatePreviewPengeluaran() {
+  const select = document.getElementById('id_barang_pengeluaran');
+  const selectedOption = select.options[select.selectedIndex];
+  const jumlah = parseInt(document.getElementById('jumlah_barang_pengeluaran').value || '0');
+  const hargaSatuan = parseFloat(document.getElementById('harga_satuan_pengeluaran').value || '0');
+  const kategori = document.getElementById('kategori_pengeluaran').value;
+  
+  const previewBox = document.getElementById('preview_perhitungan_pengeluaran');
+  
+  if (select.value && jumlah > 0 && hargaSatuan > 0) {
+    const stokSekarang = parseInt(selectedOption.getAttribute('data-stok') || '0');
+    const totalBiaya = hargaSatuan * jumlah;
+    
+    // Update total
+    document.getElementById('preview_total_pengeluaran').textContent = formatRupiah(totalBiaya);
+    
+    // Calculate new stock based on category
+    const kategoriTambahStok = ['Market', 'Non Market'];
+    let stokBaru = stokSekarang;
+    
+    if (kategoriTambahStok.includes(kategori)) {
+      stokBaru = stokSekarang + jumlah;
+      document.getElementById('preview_stok_baru_pengeluaran').style.display = 'flex';
+      document.getElementById('stok_baru_pengeluaran').textContent = `${stokBaru} unit (+${jumlah})`;
+      document.getElementById('stok_baru_pengeluaran').style.color = '#388e3c';
+    } else {
+      document.getElementById('preview_stok_baru_pengeluaran').style.display = 'none';
+    }
+    
+    previewBox.style.display = 'block';
+  } else {
+    previewBox.style.display = 'none';
   }
 }
 
@@ -403,6 +569,16 @@ async function submitPemasukan() {
   
   if (!idBarang || !hargaJualSatuan || !jumlahTerjual) {
     alert('Harap isi semua field yang wajib!');
+    return;
+  }
+
+  // Validasi stok tidak boleh kurang dari jumlah terjual
+  const select = document.getElementById('id_barang_pemasukan');
+  const selectedOption = select.options[select.selectedIndex];
+  const stokTersedia = parseInt(selectedOption.getAttribute('data-stok') || '0');
+  if (parseInt(jumlahTerjual) > stokTersedia) {
+    alert(`Jumlah terjual tidak boleh melebihi stok tersedia!\nStok tersedia: ${stokTersedia}`);
+    document.getElementById('jumlah_terjual').focus();
     return;
   }
   
@@ -430,7 +606,15 @@ async function submitPemasukan() {
     const result = await response.json();
     
     if (result.success) {
-      alert(isEdit ? 'Data pemasukan berhasil diupdate!' : 'Data pemasukan berhasil ditambahkan!');
+      // Show detailed message with stock info
+      let message = isEdit ? 'Data pemasukan berhasil diupdate!' : 'Data pemasukan berhasil ditambahkan!';
+      if (result.stok_sebelum !== undefined && result.stok_sesudah !== undefined) {
+        message += `\n\n📦 Stok: ${result.stok_sebelum} → ${result.stok_sesudah} unit`;
+      }
+      if (result.stok_adjustment !== undefined) {
+        message += `\nPenyesuaian: ${result.stok_adjustment > 0 ? '+' : ''}${result.stok_adjustment} unit`;
+      }
+      alert(message);
       closeModal('modalPemasukan');
       editMode.pemasukan = null;
       loadPemasukan();
@@ -459,6 +643,10 @@ function editPemasukan(idPemasukan) {
     document.getElementById('kategori_pemasukan').value = item.kategori || '';
     document.getElementById('metode_pembayaran').value = item.metode_pembayaran || '';
     document.getElementById('catatan_pemasukan').value = item.catatan || '';
+    // Trigger info & preview update
+    updateStokInfo('pemasukan');
+    validateStokPemasukan();
+    calculatePreviewPemasukan();
   });
   
   // Update modal title
@@ -552,6 +740,8 @@ async function loadPengeluaran() {
     if (result.success) {
       allPengeluaran = result.data;
       paginationState.pengeluaran.filteredData = allPengeluaran;
+      // Sort by default (newest first)
+      applySorting('pengeluaran');
       renderPengeluaranTable();
     }
   } catch (error) {
@@ -629,7 +819,15 @@ async function submitPengeluaran() {
     const result = await response.json();
     
     if (result.success) {
-      alert(isEdit ? 'Data pengeluaran berhasil diupdate!' : 'Data pengeluaran berhasil ditambahkan!');
+      // Show detailed message with stock info
+      let message = isEdit ? 'Data pengeluaran berhasil diupdate!' : 'Data pengeluaran berhasil ditambahkan!';
+      if (result.stok_sebelum !== undefined && result.stok_sesudah !== undefined) {
+        message += `\n\n📦 Stok: ${result.stok_sebelum} → ${result.stok_sesudah} unit`;
+      }
+      if (result.stok_tetap !== undefined) {
+        message += `\n\n📦 Stok tetap: ${result.stok_tetap} unit\n(Kategori "${kategori}" tidak mempengaruhi stok)`;
+      }
+      alert(message);
       closeModal('modalPengeluaran');
       editMode.pengeluaran = null;
       loadPengeluaran();
@@ -656,6 +854,9 @@ function editPengeluaran(idPengeluaran) {
     document.getElementById('harga_satuan_pengeluaran').value = item.harga_satuan;
     document.getElementById('kategori_pengeluaran').value = item.kategori;
     document.getElementById('catatan_pengeluaran').value = item.catatan || '';
+    // Trigger info & preview update
+    updateStokInfo('pengeluaran');
+    calculatePreviewPengeluaran();
   });
   
   // Update modal title
@@ -677,6 +878,8 @@ async function loadStok() {
     if (result.success) {
       allStok = result.data;
       paginationState.stok.filteredData = allStok;
+      // Sort by default (newest first)
+      applySorting('stok');
       renderStokTable();
     }
   } catch (error) {
@@ -799,6 +1002,7 @@ function editStok(idStok) {
     document.getElementById('harga_jual_stok').value = item.harga_jual;
     document.getElementById('kategori_stok').value = item.kategori;
     document.getElementById('catatan_stok').value = item.catatan || '';
+    // Tidak ada info box khusus stok, tapi bisa tambahkan trigger preview jika ada
   });
   
   // Update modal title
@@ -894,8 +1098,71 @@ function searchTable(type) {
     );
   });
   
+  // Apply current sorting after search
+  applySorting(type);
   paginationState[type].currentPage = 1;
   changePage(type, 1);
+}
+
+// ==================== SORTING FUNCTIONS ====================
+function toggleSorting(type) {
+  sortingState[type] = sortingState[type] === 'newest' ? 'oldest' : 'newest';
+  applySorting(type);
+  
+  // Update button icon
+  const btnId = `sortBtn${type.charAt(0).toUpperCase() + type.slice(1)}`;
+  const btn = document.getElementById(btnId);
+  if (btn) {
+    const icon = btn.querySelector('i');
+    if (sortingState[type] === 'newest') {
+      icon.className = 'fas fa-sort-amount-down';
+      btn.title = 'Urutkan: Terbaru ke Terlama';
+    } else {
+      icon.className = 'fas fa-sort-amount-up';
+      btn.title = 'Urutkan: Terlama ke Terbaru';
+    }
+  }
+  
+  // Re-render table
+  switch(type) {
+    case 'barang': renderBarangTable(); break;
+    case 'stok': renderStokTable(); break;
+    case 'pemasukan': renderPemasukanTable(); break;
+    case 'pengeluaran': renderPengeluaranTable(); break;
+  }
+}
+
+function applySorting(type) {
+  const order = sortingState[type];
+  const data = paginationState[type].filteredData;
+  
+  if (!data || data.length === 0) return;
+  
+  // Get ID field name based on type
+  let idField;
+  switch(type) {
+    case 'barang': idField = 'id_barang'; break;
+    case 'stok': idField = 'id_stok'; break;
+    case 'pemasukan': idField = 'id_pemasukan'; break;
+    case 'pengeluaran': idField = 'id_pengeluaran'; break;
+    default: return;
+  }
+  
+  // Sort data
+  paginationState[type].filteredData.sort((a, b) => {
+    const idA = a[idField] || '';
+    const idB = b[idField] || '';
+    
+    // Extract number from ID (e.g., MSK-001 -> 1)
+    const numA = parseInt(idA.split('-')[1]) || 0;
+    const numB = parseInt(idB.split('-')[1]) || 0;
+    
+    if (order === 'newest') {
+      return numB - numA; // Descending (newest first)
+    } else {
+      return numA - numB; // Ascending (oldest first)
+    }
+  });
 }
 
 // ==================== DELETE FUNCTIONS ====================
@@ -919,14 +1186,18 @@ async function deleteBarang(id) {
 }
 
 async function deletePemasukan(id) {
-  if (!confirm('Hapus data pemasukan ini?')) return;
+  if (!confirm('Hapus data pemasukan ini?\n\nStok akan dikembalikan.')) return;
   
   try {
     const response = await fetch(`${API_URL}/pemasukan/${id}`, { method: 'DELETE' });
     const result = await response.json();
     
     if (result.success) {
-      alert('Data berhasil dihapus!');
+      let message = 'Data berhasil dihapus!';
+      if (result.stok_dikembalikan) {
+        message += `\n\n✅ Stok dikembalikan: +${result.stok_dikembalikan} unit`;
+      }
+      alert(message);
       loadPemasukan();
       loadDashboardStats();
     } else {
@@ -938,14 +1209,18 @@ async function deletePemasukan(id) {
 }
 
 async function deletePengeluaran(id) {
-  if (!confirm('Hapus data pengeluaran ini?')) return;
+  if (!confirm('Hapus data pengeluaran ini?\n\nStok mungkin akan disesuaikan.')) return;
   
   try {
     const response = await fetch(`${API_URL}/pengeluaran/${id}`, { method: 'DELETE' });
     const result = await response.json();
     
     if (result.success) {
-      alert('Data berhasil dihapus!');
+      let message = 'Data berhasil dihapus!';
+      if (result.stok_dikurangi) {
+        message += `\n\n✅ Stok dikurangi: -${result.stok_dikurangi} unit`;
+      }
+      alert(message);
       loadPengeluaran();
       loadDashboardStats();
     } else {
