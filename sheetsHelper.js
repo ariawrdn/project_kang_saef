@@ -5,14 +5,34 @@ const path = require('path');
 // Path ke file credential JSON
 const CREDENTIALS_PATH = path.join(__dirname, 'credentials.json');
 
+// Credentials via environment (Netlify/hosting)
+let envCredentials = null;
+try {
+  if (process.env.GOOGLE_CREDENTIALS_JSON) {
+    envCredentials = JSON.parse(process.env.GOOGLE_CREDENTIALS_JSON);
+  } else if (process.env.GOOGLE_CREDENTIALS_BASE64) {
+    const decoded = Buffer.from(process.env.GOOGLE_CREDENTIALS_BASE64, 'base64').toString('utf8');
+    envCredentials = JSON.parse(decoded);
+  }
+} catch (error) {
+  console.error('Error parsing GOOGLE_CREDENTIALS env:', error.message);
+}
+
 // ID spreadsheet (ganti dengan ID spreadsheet kamu)
 const SPREADSHEET_ID = process.env.SPREADSHEET_ID || 'YOUR_SPREADSHEET_ID_HERE';
 
 // Inisialisasi auth Google
-const auth = new google.auth.GoogleAuth({
-  keyFile: CREDENTIALS_PATH,
+const authOptions = {
   scopes: ['https://www.googleapis.com/auth/spreadsheets'],
-});
+};
+
+if (envCredentials) {
+  authOptions.credentials = envCredentials;
+} else {
+  authOptions.keyFile = CREDENTIALS_PATH;
+}
+
+const auth = new google.auth.GoogleAuth(authOptions);
 
 // Fungsi untuk mendapatkan data dari sheet
 async function getSheetData(sheetName, range = '') {

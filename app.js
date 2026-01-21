@@ -17,12 +17,15 @@ app.use(cors());
 app.use(express.json());
 app.use(express.static('public'));
 
-// Set SPREADSHEET_ID di environment
-process.env.SPREADSHEET_ID = '1dkbte3VmrG3amC-SKMXriQiisdKGddgjRuSOzrVs-E8';
+// Set SPREADSHEET_ID di environment (fallback jika belum diset)
+process.env.SPREADSHEET_ID = process.env.SPREADSHEET_ID || '1dkbte3VmrG3amC-SKMXriQiisdKGddgjRuSOzrVs-E8';
 
-// Check if credentials.json exists
+// Check if credentials.json exists atau credentials via ENV
 const credentialsPath = path.join(__dirname, 'credentials.json');
-const credentialsExist = fs.existsSync(credentialsPath);
+const hasEnvCredentials = Boolean(
+  process.env.GOOGLE_CREDENTIALS_JSON || process.env.GOOGLE_CREDENTIALS_BASE64
+);
+const credentialsExist = hasEnvCredentials || fs.existsSync(credentialsPath);
 
 // ==================== API ENDPOINTS ====================
 
@@ -1067,7 +1070,11 @@ app.delete('/api/stok/:id', async (req, res) => {
   }
 });
 
-// Start server
-app.listen(PORT, () => {
-  console.log(`Server running on http://localhost:${PORT}`);
-});
+// Start server (hanya saat dijalankan langsung)
+if (require.main === module) {
+  app.listen(PORT, () => {
+    console.log(`Server running on http://localhost:${PORT}`);
+  });
+}
+
+module.exports = app;
